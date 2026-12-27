@@ -1,0 +1,5 @@
+early_stopping:
+  _target_: grayai.callbacks.EarlyStopping
+  mode: ${monitor.mode}
+  patience: 100
+  min_delta: ${monitor.min_delta}

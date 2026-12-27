@@ -1,0 +1,7 @@
+_target_: src.data.mnist_datamodule.SyntheticDataModule
+seed: ${seed}
+overfit_batches: ${trainer.overfit_batches}
+train_val_test_split: [64, 19, 23]
+batch_size: 16
+num_workers: 0
+pin_memory: false

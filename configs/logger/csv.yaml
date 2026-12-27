@@ -1,0 +1,3 @@
+csv:
+  _target_: grayai.callbacks.CSVLogger
+  path: ${paths.output_dir}/metrics.csv

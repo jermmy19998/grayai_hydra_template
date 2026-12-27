@@ -1,0 +1,3 @@
+tensorboard:
+  _target_: grayai.callbacks.TensorBoardLogger
+  directory: ${paths.output_dir}/tensorboard

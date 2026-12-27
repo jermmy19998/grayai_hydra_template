@@ -1,0 +1,16 @@
+accelerator: cpu
+mixed_precision: "no"
+min_epochs: 1
+max_epochs: 10
+check_val_every_n_epoch: 1
+gradient_clip_val: null
+deterministic: false
+sync_batchnorm: false
+require_distributed: false
+detect_anomaly: false
+fast_dev_run: false
+limit_train_batches: null
+limit_val_batches: null
+limit_infer_batches: null
+overfit_batches: 0
+profiler: false

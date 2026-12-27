@@ -1,0 +1,9 @@
+_target_: src.data.mnist_datamodule.MNISTDataModule
+seed: ${seed}
+overfit_batches: ${trainer.overfit_batches}
+data_dir: ${paths.data_dir}
+train_val_test_split: [55000, 5000, 10000]
+download: true
+batch_size: 128
+num_workers: 0
+pin_memory: false

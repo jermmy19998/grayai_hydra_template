@@ -1,0 +1,2 @@
+defaults: [default, _self_]
+accelerator: cpu

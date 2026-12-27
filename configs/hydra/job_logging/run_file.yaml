@@ -1,0 +1,8 @@
+# @package hydra.job_logging
+defaults:
+  - colorlog
+  - _self_
+
+handlers:
+  file:
+    filename: ${hydra.runtime.output_dir}/${task_name}.log

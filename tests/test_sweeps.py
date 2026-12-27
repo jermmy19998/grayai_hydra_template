@@ -1,40 +1,12 @@
-import subprocess
-import sys
-from pathlib import Path
-
-import pytest
+from hydra import compose, initialize_config_module
 
 
-@pytest.fixture
-def sweep(tmp_path: Path, tiny_mnist):
-    return [
-        "source/train.py",
-        "-m",
-        f"paths.data_dir={tiny_mnist.as_posix()}",
-        "fold=0",
-        f"hydra.sweep.dir={tmp_path.as_posix()}",
-    ]
-
-
-@pytest.mark.slow
-def test_model_sweep(sweep) -> None:
-    command = [
-        *sweep,
-        "model=mobilenetv3_small_050,resnet18",
-        "model.pretrained=false",
-        "trainer.fast_dev_run=true",
-        "logger=[]",
-    ]
-    subprocess.run([sys.executable, *command], check=True)
-
-
-@pytest.mark.slow
-def test_hydra_sweep(sweep) -> None:
-    command = [
-        *sweep,
-        "optimizer.lr=0.005,0.01",
-        "trainer.fast_dev_run=true",
-        "logger=[]",
-    ]
-
-    subprocess.run([sys.executable, *command], check=True)
+def test_overrides():
+    with initialize_config_module(config_module="configs", version_base="1.3"):
+        for lr in (0.01, 0.001):
+            cfg = compose(
+                config_name="train",
+                overrides=["experiment=example", f"model.optimizer.lr={lr}"],
+            )
+            assert cfg.model.optimizer.lr == lr
+            assert cfg.model.net.lin1_size == 128

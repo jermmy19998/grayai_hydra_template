@@ -1,0 +1,10 @@
+# @package _global_
+
+# runs 1 train, 1 validation and 1 inference step
+
+defaults:
+  - default
+  - _self_
+
+trainer:
+  fast_dev_run: true

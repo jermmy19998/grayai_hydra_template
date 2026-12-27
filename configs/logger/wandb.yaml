@@ -1,0 +1,8 @@
+wandb:
+  _target_: grayai.callbacks.WandBLogger
+  run:
+    _target_: wandb.init
+    project: grayai-hydra
+    dir: ${paths.output_dir}
+    tags: ${tags}
+    mode: offline

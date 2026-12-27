@@ -1,0 +1,7 @@
+model_checkpoint:
+  _target_: grayai.checkpoint.SaveCheckpoint
+  directory: ${paths.output_dir}/checkpoints
+  format: ckpt
+  save_strategy: best_last
+  mode: ${monitor.mode}
+  min_delta: ${monitor.min_delta}

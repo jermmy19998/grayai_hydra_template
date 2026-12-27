@@ -1,0 +1,3 @@
+mlflow:
+  _target_: src.utils.mlflow_logger.start_mlflow
+  directory: ${paths.output_dir}/mlruns

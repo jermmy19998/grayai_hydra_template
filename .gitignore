@@ -144,16 +144,16 @@ dmypy.json
 *.tar
 *.tar.gz
 
-# Torch-Hydra-Template
+# GrayAI
+configs/local/default.yaml
 /data/
 /logs/
 .env
 
 # Aim logging
 .aim
-
 .ruff_cache/
+*.prof
 
-# Local test directories
-/test/
-/tests/
+# Windows download metadata in WSL
+*:Zone.Identifier

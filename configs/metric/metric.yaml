@@ -1,7 +1,0 @@
-accuracy:
-  monitor: val/acc
-  mode: max
-
-  acc:
-    _target_: torchmetrics.classification.MulticlassAccuracy
-    average: micro

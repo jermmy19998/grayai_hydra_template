@@ -1,0 +1,5 @@
+swanlab:
+  _target_: grayai.callbacks.SwanLabLogger
+  project: grayai-hydra
+  mode: offline
+  logdir: ${paths.output_dir}/swanlab

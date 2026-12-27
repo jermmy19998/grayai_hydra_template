@@ -1,0 +1,4 @@
+comet:
+  _target_: comet_ml.OfflineExperiment
+  project_name: grayai
+  offline_directory: ${paths.output_dir}

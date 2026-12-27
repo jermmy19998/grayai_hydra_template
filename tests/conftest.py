@@ -1,72 +1,42 @@
-"""This file prepares config fixtures for other tests."""
-
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
-from hydra import compose, initialize
-from hydra.core.global_hydra import GlobalHydra
-from omegaconf import DictConfig, open_dict
-
-
-@pytest.fixture(scope="package")
-def cfg_train_global() -> DictConfig:
-    """A pytest fixture for setting up a default Hydra DictConfig for training.
-
-    :return: A DictConfig object containing a default Hydra configuration for training.
-    """
-    with initialize(config_path="../configs"):
-        cfg = compose(
-            config_name="train",
-            overrides=["scheduler=plateau", "logger=[]"],
-            return_hydra_config=True,
-        )
-
-        # set defaults for all tests
-        with open_dict(cfg):
-            cfg.paths.root_dir = str(Path(__file__).resolve().parents[1])
-            cfg.training.epochs = 1
-            cfg.training.seed = 0
-            cfg.trainer.limit_train_batches = 0.01
-            cfg.trainer.limit_val_batches = 0.1
-            cfg.trainer.accelerator = "cpu"
-            cfg.training.num_workers = 0
-            cfg.data.pin_memory = False
-            cfg.logger = None
-
-    return cfg
-
-
-@pytest.fixture(scope="function")
-def cfg_train(cfg_train_global: DictConfig, tmp_path: Path, tiny_mnist) -> DictConfig:
-    """Isolate output paths and use the tiny local dataset for each test."""
-    cfg = cfg_train_global.copy()
-
-    with open_dict(cfg):
-        cfg.paths.output_dir = str(tmp_path)
-        cfg.data.data_dir = str(tiny_mnist)
-        cfg.training.batch_size = 8
-        cfg.training.fold = 0
-        cfg.paths.log_dir = str(tmp_path)
-
-    yield cfg
-
-    GlobalHydra.instance().clear()
 
 
 @pytest.fixture
-def tiny_mnist(tmp_path):
-    import struct
+def launch(tmp_path):
+    """Run the actual Hydra entry points on deterministic CPU datasets."""
 
-    raw = tmp_path / "data/MNIST/raw"
-    raw.mkdir(parents=True)
-    for split in ("train", "t10k"):
-        (raw / f"{split}-images-idx3-ubyte").write_bytes(
-            struct.pack(">IIII", 2051, 32, 28, 28) + bytes(range(256)) * 98
+    def command(*args, name="run", evaluation=False, distributed=False):
+        root = Path(__file__).resolve().parents[1]
+        output = tmp_path / name
+        launcher = [sys.executable]
+        if distributed:
+            launcher += [
+                "-m",
+                "torch.distributed.run",
+                "--standalone",
+                "--nproc_per_node=2",
+            ]
+        cmd = [
+            *launcher,
+            "src/eval.py" if evaluation else "src/train.py",
+            f"hydra.run.dir={output}",
+            "data=synthetic",
+            "trainer.max_epochs=1",
+            "extras.print_config=false",
+            *args,
+        ]
+        subprocess.run(
+            cmd,
+            check=True,
+            cwd=root,
+            env={**os.environ, "OMP_NUM_THREADS": "1"},
+            timeout=150,
         )
-        (raw / f"{split}-labels-idx1-ubyte").write_bytes(
-            struct.pack(">II", 2049, 32) + bytes(i % 10 for i in range(32))
-        )
-    (tmp_path / "data/fold.csv").write_text(
-        "sample_id,fold\n" + "".join(f"{i},{(i // 10 + i % 10 + 2) % 5}\n" for i in range(32))
-    )
-    return tmp_path / "data"
+        return output
+
+    return command

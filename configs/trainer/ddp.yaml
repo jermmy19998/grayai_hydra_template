@@ -1,0 +1,4 @@
+defaults: [default, _self_]
+accelerator: gpu
+require_distributed: true
+sync_batchnorm: true

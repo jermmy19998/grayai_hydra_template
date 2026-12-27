@@ -1,0 +1,4 @@
+aim:
+  _target_: aim.Run
+  repo: ${paths.output_dir}
+  experiment: grayai
