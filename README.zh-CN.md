@@ -47,21 +47,25 @@ from hydra.utils import instantiate
 
 from src.engine import Trainer
 
-with Trainer(cfg) as trainer:
+trainer = Trainer(cfg)
+try:
     model = instantiate(cfg.model)
-    data = instantiate(cfg.data)
-    trainer.fit(model, datamodule=data, ckpt_path=cfg.ckpt_path)
-    score, loss, logits, targets = trainer.validate(ckpt_path="best")
-    metrics = trainer.infer(ckpt_path="best")
-    predictions = trainer.predict()
+    datamodule = instantiate(cfg.data)
+    trainer.fit(model, datamodule=datamodule, ckpt_path=cfg.ckpt_path)
+    if cfg.infer:
+        metrics = trainer.infer(ckpt_path=trainer.best_model_path)
+finally:
+    trainer.close()
 ```
+
+`fit()` 已按配置执行验证。需要完整验证结果或逐样本预测时，在 `try` 内、`fit()` 之后按需调用下表中的方法。`finally` 确保训练失败时也能关闭日志记录器并释放 Accelerate 资源。
 
 | 方法 | 用途 | 返回值 |
 | --- | --- | --- |
 | `fit()` | 训练并按配置验证、保存权重 | 训练和验证指标 |
-| `validate()` | 用验证集评估指定权重 | 分数、平均损失、logits 和标签 |
+| `trainer.validate(ckpt_path="best")` | 用最佳权重评估验证集 | `score, loss, logits, targets` |
 | `infer()` | 在带标签的测试集上评估 | `infer/acc`、`infer/loss`、`infer/samples` |
-| `predict()` | 按数据集顺序收集模型输出 | 本例返回未归一化的 logits |
+| `trainer.predict(ckpt_path="best")` | 按数据集顺序收集模型输出 | 本例返回未归一化的 logits |
 
 训练后默认执行 `infer()`，用 `infer=false` 跳过。只有本次训练保存了最佳权重才能传 `"best"`。省略 `ckpt_path` 会沿用当前权重。示例的 `predict_step` 接收图像和标签，使用无标签数据时需同步调整批次解包。
 

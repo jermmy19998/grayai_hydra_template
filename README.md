@@ -47,21 +47,25 @@ from hydra.utils import instantiate
 
 from src.engine import Trainer
 
-with Trainer(cfg) as trainer:
+trainer = Trainer(cfg)
+try:
     model = instantiate(cfg.model)
-    data = instantiate(cfg.data)
-    trainer.fit(model, datamodule=data, ckpt_path=cfg.ckpt_path)
-    score, loss, logits, targets = trainer.validate(ckpt_path="best")
-    metrics = trainer.infer(ckpt_path="best")
-    predictions = trainer.predict()
+    datamodule = instantiate(cfg.data)
+    trainer.fit(model, datamodule=datamodule, ckpt_path=cfg.ckpt_path)
+    if cfg.infer:
+        metrics = trainer.infer(ckpt_path=trainer.best_model_path)
+finally:
+    trainer.close()
 ```
+
+`fit()` runs validation on schedule. For full validation outputs or per-sample predictions, call the relevant method after `fit()` inside the `try` block. The `finally` block closes loggers and releases Accelerate resources even if training fails.
 
 | Method | Purpose | Result |
 | --- | --- | --- |
 | `fit()` | Train, validate and save checkpoints | Training and validation metrics |
-| `validate()` | Evaluate the validation split | Score, mean loss, logits and targets |
+| `trainer.validate(ckpt_path="best")` | Evaluate the best checkpoint on the validation split | `score, loss, logits, targets` |
 | `infer()` | Evaluate a labeled test split | `infer/acc`, `infer/loss`, `infer/samples` |
-| `predict()` | Collect predictions in dataset order | Raw logits in this example |
+| `trainer.predict(ckpt_path="best")` | Collect predictions in dataset order | Raw logits in this example |
 
 Set `infer=false` to skip post-training evaluation. The `"best"` option requires a checkpoint saved by the current run. Omitting `ckpt_path` keeps the currently loaded weights. The sample `predict_step` unpacks images and labels. Adjust it for an image-only dataset.
 
