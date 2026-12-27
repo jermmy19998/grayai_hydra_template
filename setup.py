@@ -2,7 +2,7 @@ from setuptools import find_packages, setup
 
 setup(
     name="grayai-hydra-template",
-    version="0.1.0",
+    version="0.15.0",
     python_requires=">=3.10",
     install_requires=[
         "grayai==0.14.0",

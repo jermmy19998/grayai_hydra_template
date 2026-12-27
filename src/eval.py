@@ -20,13 +20,16 @@ def evaluate(cfg: DictConfig):
     if not cfg.ckpt_path:
         raise ValueError("Evaluation requires ckpt_path")
 
-    with Trainer(cfg) as trainer:
+    trainer = Trainer(cfg)
+    try:
         if trainer.is_main and cfg.extras.print_environment:
             print_environment(get_environment_info(), trainer.accelerator)
         datamodule = instantiate(cfg.data)
         model = instantiate(cfg.model)
         metrics = trainer.infer(model, datamodule=datamodule, ckpt_path=cfg.ckpt_path)
         return metrics, trainer.objects
+    finally:
+        trainer.close()
 
 
 @hydra.main(version_base="1.3", config_path="../configs", config_name="eval")

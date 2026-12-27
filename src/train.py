@@ -19,7 +19,8 @@ from src.utils.runtime import bootstrap, print_environment
 
 def train(cfg: DictConfig):
     """Fit once and optionally evaluate the best model."""
-    with Trainer(cfg) as trainer:
+    trainer = Trainer(cfg)
+    try:
         if trainer.is_main and cfg.extras.print_environment:
             print_environment(get_environment_info(), trainer.accelerator)
         datamodule = instantiate(cfg.data)
@@ -35,6 +36,8 @@ def train(cfg: DictConfig):
                 ckpt_path=trainer.best_model_path if cfg.train else cfg.ckpt_path,
             )
         return trainer.metrics.copy(), trainer.objects
+    finally:
+        trainer.close()
 
 
 @hydra.main(version_base="1.3", config_path="../configs", config_name="train")
