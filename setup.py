@@ -11,7 +11,7 @@ setup(
         "hydra-core==1.3.2",
         "hydra-colorlog==1.2.0",
     ],
-    extras_require={"search": ["hydra-optuna-sweeper==1.2.0"]},
+    extras_require={"search": ["hydra-optuna-sweeper==1.3.0"]},
     packages=find_packages(include=["src", "src.*", "configs"]),
     package_data={"configs": ["*.yaml", "*/*.yaml", "*/*/*.yaml"]},
     entry_points={
