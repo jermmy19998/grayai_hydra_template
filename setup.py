@@ -8,7 +8,7 @@ setup(
         "grayai==0.14.0",
         "accelerate>=1.6,<2",
         "torchvision>=0.21",
-        "hydra-core==1.3.2",
+        "hydra-core==1.3.8",
         "hydra-colorlog==1.2.0",
     ],
     extras_require={"search": ["hydra-optuna-sweeper==1.2.0"]},
