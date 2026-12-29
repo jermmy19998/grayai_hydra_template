@@ -5,15 +5,16 @@ from contextlib import ExitStack, nullcontext
 from itertools import islice
 from math import ceil
 from pathlib import Path
+from shutil import copyfile
 from time import perf_counter
 
 import torch
 from accelerate.utils import broadcast_object_list
 from grayai.callbacks import CSVLogger
-from grayai.checkpoint import load_weights
+from grayai.checkpoint import load_weights, resume_training
+from hydra.utils import instantiate
 from omegaconf import DictConfig
 
-from src.engine.checkpoints import callback, restore, save_epoch
 from src.utils.logging_utils import log_epoch, open_loggers
 from src.utils.runtime import initialize
 
@@ -143,17 +144,47 @@ class Trainer:
             "scheduler": self.scheduler,
             "scaler": self.accelerator.scaler,
         }
-        self.saver = callback(cfg, "model_checkpoint") if self.is_main else None
-        self.stop = callback(cfg, "early_stopping") if self.is_main else None
-        self.bar = callback(cfg, "progress_bar") if self.is_main else None
-        summary = callback(cfg, "model_summary") if self.is_main else None
+        callbacks = (cfg.get("callbacks") or {}) if self.is_main else {}
+        self.saver = instantiate(callbacks.get("model_checkpoint"))
+        self.stop = instantiate(callbacks.get("early_stopping"))
+        self.bar = instantiate(callbacks.get("progress_bar"))
+        summary = instantiate(callbacks.get("model_summary"))
         if self.saver and self.saver.format not in {"pt", "pkl", "ckpt"}:
             raise ValueError("Choose pt, pkl or ckpt for training and reloading the best model")
         if summary:
             summary.show(self.raw_model)
-        start = restore(ckpt_path, self.raw_model, self.components, self.saver, self.stop)
+        start = self._resume(Path(ckpt_path)) if ckpt_path else 1
         best = self.saver.best_score if self.saver and cfg.monitor.metric == "val/acc" else None
         self.best_acc = broadcast_object_list([best if best is not None else float("-inf")])[0]
+        return start
+
+    def _resume(self, source):
+        """Restore GrayAI state and carry the best weights into the new run."""
+        saver = self.saver
+        if saver and saver.format != "ckpt":
+            raise ValueError("Use format=ckpt for continued training")
+        start = resume_training(self.raw_model, source, checkpoint=saver, **self.components)
+        if self.stop and (extra := source.with_suffix(".stop.pt")).exists():
+            state = torch.load(extra, map_location="cpu", weights_only=True)
+            if state["epoch"] != start - 1:
+                raise ValueError("Early stopping state does not match checkpoint epoch")
+            self.stop.load_state_dict(state["stop"])
+        if not saver:
+            return start
+        previous = source if saver.best_epoch == start - 1 else source.with_name("best.ckpt")
+        if not previous.is_file():
+            raise FileNotFoundError(f"Missing best weights for this run: {previous}")
+        if previous != source:
+            best = torch.load(previous, map_location="cpu", weights_only=True)
+            if best["epoch"] != saver.best_epoch or best["score"] != saver.best_score:
+                raise ValueError("Sibling best.ckpt does not match the resumed checkpoint")
+        destination = saver.directory / "best.ckpt"
+        if previous.resolve() != destination.resolve():
+            saver.directory.mkdir(parents=True, exist_ok=True)
+            copyfile(previous, destination)
+            previous_stop = previous.with_suffix(".stop.pt")
+            if self.stop and previous_stop.exists():
+                copyfile(previous_stop, destination.with_suffix(".stop.pt"))
         return start
 
     def fit(self, model, *, datamodule, ckpt_path: str | Path | None = None) -> dict:
@@ -266,9 +297,14 @@ class Trainer:
             metric = self.metrics[self.cfg.monitor.metric]
             if self.stop and epoch >= self.options.min_epochs:
                 should_stop = self.stop.step(metric)
-            best = save_epoch(
-                self.saver, self.stop, self.raw_model, self.components, epoch, metric
-            )
+            if self.saver:
+                extra = self.components if self.saver.format == "ckpt" else {}
+                paths = self.saver.save(self.raw_model, epoch=epoch, score=metric, **extra)
+                best = "best" in paths
+                if self.stop and extra:
+                    state = {"epoch": epoch, "stop": self.stop.state_dict()}
+                    for path in paths.values():
+                        torch.save(state, path.with_suffix(".stop.pt"))
         if self.bar:
             self.bar.end_epoch(seconds, best=best)
         row = self.metrics.copy()
